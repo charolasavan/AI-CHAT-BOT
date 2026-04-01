@@ -20,11 +20,19 @@ app = FastAPI(
 # ✅ Include router
 app.include_router(user.router)
 
-# ✅ CORS for Vite + React
+import os
+
+# ✅ CORS for Vite + React (Local and Production Vercel)
+origins = [
+    "http://localhost:5173",
+    "http://localhost:3000",
+    "*"  # Allow all for easy Vercel deployment (or replace with your specific vercel domain)
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
-    allow_credentials=True,
+    allow_origins=origins,
+    allow_credentials=False, # Changed to False to allow wildcard origins
     allow_methods=["*"],
     allow_headers=["*"],
 )

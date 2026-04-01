@@ -1,31 +1,41 @@
-:root {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
-    system-ui, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+@import "tailwindcss";
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@theme {
+  --font-sans: "Plus Jakarta Sans", sans-serif;
 }
 
 body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  background-color: #020617;
+  @apply bg-zinc-950 text-white overflow-hidden pt-0 m-0;
 }
 
-#root {
-  width: 100%;
-  min-height: 100vh;
-  margin: 0;
-  padding: 0;
-  display: flex;
+/* Custom Markdown styles for the bot messages */
+.prose p {
+  @apply mb-3 last:mb-0;
+}
+.prose pre {
+  @apply bg-black/40 p-4 rounded-xl border border-white/10 overflow-x-auto my-3 font-mono text-sm;
+}
+.prose code {
+  @apply bg-black/30 px-1.5 py-0.5 rounded-md text-purple-400 font-mono text-[0.9em];
+}
+.prose strong {
+  @apply text-white font-semibold;
+}
+.prose a {
+  @apply text-indigo-400 hover:text-indigo-300 underline underline-offset-4;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
