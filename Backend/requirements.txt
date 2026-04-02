@@ -7,14 +7,14 @@ build==1.2.1
 certifi==2024.7.4
 cffi==1.16.0
 charset-normalizer==3.3.2
-chromadb==0.5.20
+chromadb==0.5.3
 click==8.1.7
 colorama==0.4.6
 coloredlogs==15.0.1
 cryptography==42.0.8
 distro==1.9.0
 durationpy==0.9
-fastapi==0.111.0
+fastapi==0.111.0    
 filelock==3.15.4
 flatbuffers==24.3.25
 fsspec==2024.6.1
