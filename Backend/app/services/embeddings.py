@@ -1,21 +1,29 @@
-from sentence_transformers import SentenceTransformer
-import torch
+from google import genai
+import os
+from dotenv import load_dotenv
 
-MODEL_NAME = "all-MiniLM-L6-v2"
+load_dotenv()
 
-device = "cuda" if torch.cuda.is_available() else "cpu"
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
-model = SentenceTransformer(MODEL_NAME, device=device)
+if GEMINI_API_KEY:
+    client = genai.Client(api_key=GEMINI_API_KEY)
+else:
+    client = None
 
 def get_embedding(text):
+    if not client:
+        raise RuntimeError("GEMINI_API_KEY is missing. Cannot fetch embeddings.")
+    
     if isinstance(text, list):
-        return model.encode(
-            text,
-            batch_size=32,
-            normalize_embeddings=True
-        ).tolist()
-
-    return model.encode(
-        text,
-        normalize_embeddings=True
-    ).tolist()
+        res = client.models.embed_content(
+            model='text-embedding-004',
+            contents=text
+        )
+        return [e.values for e in res.embeddings]
+    
+    res = client.models.embed_content(
+        model='text-embedding-004',
+        contents=text
+    )
+    return res.embeddings[0].values

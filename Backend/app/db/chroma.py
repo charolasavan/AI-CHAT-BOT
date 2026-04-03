@@ -10,7 +10,7 @@ collection = None
 CHROMA_API_KEY = os.getenv("CHROMA_DB_API_KEY")
 CHROMA_TENANT = os.getenv("CHROMA_TENANT")
 CHROMA_DB_NAME = os.getenv("CHROMA_DATABASE", "default_database")
-CHROMA_COLLECTION = os.getenv("CHROMA_COLLECTION", "TestVectoreDB")
+CHROMA_COLLECTION = os.getenv("CHROMA_COLLECTION", "AuraV2")
 
 
 def init_chroma():

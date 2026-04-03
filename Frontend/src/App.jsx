@@ -139,7 +139,11 @@ function App() {
       } else {
         setLoadingId(null);
       }
-    } catch {
+    } catch (err) {
+      console.error("Chat Error:", err);
+      setMessages((prev) =>
+        prev.map((msg) => (msg.id === botId ? { ...msg, text: `❌ Error: ${err.message || "Failed to parse document"}` } : msg))
+      );
       setLoadingId(null);
     }
   };
