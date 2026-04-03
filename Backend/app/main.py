@@ -39,16 +39,10 @@ def home():
 app.include_router(user.router)
 
 
-# ✅ CORS
-origins = [
-    "http://localhost:5173",
-    "http://localhost:3000",
-    "*"  # you can restrict later
-]
-
+# ✅ CORS — Allow all origins (wildcard must be alone, not mixed)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
