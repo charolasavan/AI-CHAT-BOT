@@ -15,7 +15,7 @@ if not GEMINI_API_KEY:
 # Create client
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-MODEL_NAME = "gemini-2.5-flash"
+MODEL_NAME = "gemini-2.0-flash"
 
 
 # ==========================================
@@ -23,12 +23,11 @@ MODEL_NAME = "gemini-2.5-flash"
 # ==========================================
 async def generate_gemini_stream(prompt: str) -> AsyncGenerator[str, None]:
     try:
-        response = await client.aio.models.generate_content_stream(
+        # In google-genai v1.x, generate_content_stream is an async generator — do NOT await it
+        async for chunk in client.aio.models.generate_content_stream(
             model=MODEL_NAME,
             contents=prompt,
-        )
-
-        async for chunk in response:
+        ):
             if chunk.text:
                 yield chunk.text
 
