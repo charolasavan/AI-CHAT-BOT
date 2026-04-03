@@ -9,13 +9,9 @@ from app.db.chroma import init_chroma
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("🚀 App starting... Initializing ChromaDB")
-
-    # ✅ IMPORTANT: wait for initialization (NO background)
     init_chroma()
-
     print("✅ ChromaDB Ready")
     yield
-
     print("🛑 App shutdown")
 
 
@@ -24,7 +20,16 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+# ✅ CORS MUST be added FIRST — before routes — so it applies to ALL responses including 500 errors
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
+# ✅ Routes
 @app.get("/healthz")
 def health_check():
     return {"status": "ok"}
@@ -35,17 +40,7 @@ def home():
     return {"message": "API is running"}
 
 
-# ✅ Include router
+# ✅ Include user router
 app.include_router(user.router)
-
-
-# ✅ CORS — Allow all origins (wildcard must be alone, not mixed)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 print("🔥 app.main loaded")
