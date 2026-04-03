@@ -6,28 +6,46 @@ load_dotenv()
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
-if GEMINI_API_KEY:
-    _client = genai.Client(api_key=GEMINI_API_KEY)
-else:
-    _client = None
+# Initialize client safely
+_client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+
+# Simple in-memory cache (reduces API calls + faster response)
+_embedding_cache = {}
 
 
 def _embed_single(text: str) -> list:
-    """Embed a single string using Gemini text-embedding-004."""
-    res = _client.models.embed_content(
-        model='text-embedding-004',
-        contents=text
-    )
-    return list(res.embeddings[0].values)
+    """Embed a single string using Gemini (stable model)."""
+    try:
+        res = _client.models.embed_content(
+            model="models/embedding-001",  # ✅ CORRECT MODEL
+            contents=text
+        )
+        return list(res.embeddings[0].values)
+
+    except Exception as e:
+        print(f"❌ Embedding error: {e}")
+        return []
 
 
 def get_embedding(text):
+    """
+    Generate embedding for text or list of texts.
+    Includes caching for performance.
+    """
     if not _client:
-        raise RuntimeError("GEMINI_API_KEY is missing. Cannot fetch embeddings.")
+        raise RuntimeError("❌ GEMINI_API_KEY is missing.")
 
-    # Handle list of strings — embed one at a time for compatibility
+    # 🔁 If list of texts
     if isinstance(text, list):
-        return [_embed_single(t) for t in text]
+        return [get_embedding(t) for t in text]
 
-    # Single string
-    return _embed_single(text)
+    # 🧠 Use cache
+    if text in _embedding_cache:
+        return _embedding_cache[text]
+
+    embedding = _embed_single(text)
+
+    # Save to cache
+    _embedding_cache[text] = embedding
+
+    return embedding

@@ -23,12 +23,14 @@ app = FastAPI(
 # ✅ CORS MUST be added FIRST — before routes — so it applies to ALL responses including 500 errors
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
+    allow_origins=[
+        "http://localhost:5173",               # local dev
+        "https://aura-talk-ai.vercel.app",     # your frontend ✅
+    ],
+    allow_credentials=True,   # IMPORTANT for POST/file upload
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 # ✅ Routes
 @app.get("/healthz")
 def health_check():
