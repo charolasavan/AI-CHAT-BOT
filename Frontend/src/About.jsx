@@ -1,49 +1,87 @@
-import Navbar from './components/Navbar/Navbar.jsx'
+import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
+import { ArrowRight, Terminal, Zap, Shield, Sparkles } from "lucide-react";
 
-function About() {
+export default function About() {
   return (
-    <div className="min-h-screen bg-zinc-950 text-white font-sans selection:bg-indigo-500/30 flex flex-col">
-      <Navbar />
-
-      <main className="flex-1 max-w-4xl w-full mx-auto px-6 md:px-10 py-16 mt-16">
-        <header className="mb-12 border-b border-white/10 pb-8">
-          <h1 className="text-4xl md:text-5xl font-bold tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent mb-3">About Aura</h1>
-          <span className="text-lg text-zinc-400">Discover the sleek technology behind your intelligent partner.</span>
-        </header>
-
-        <div className="grid gap-8">
-          <section className="bg-[#161618] border border-white/[0.08] p-8 md:p-10 rounded-[32px] shadow-2xl relative overflow-hidden backdrop-blur-2xl">
-            <div className="absolute top-0 right-0 w-[50%] h-[50%] bg-indigo-500/10 blur-[80px] rounded-full pointer-events-none transform-gpu"></div>
-            
-            <h2 className="text-2xl font-bold mb-4 text-white relative z-10">What is this?</h2>
-            <p className="text-zinc-300 leading-relaxed text-lg relative z-10">
-              This is a high-performance, premium AI conversational interface. Designed from the ground up to render flawlessly at 60 FPS, it merges a meticulously crafted glass-morphic dark aesthetic with bleeding-edge functional chat features including stream analytics and file referencing.
-            </p>
-          </section>
-
-          <section className="bg-[#161618] border border-white/[0.08] p-8 md:p-10 rounded-[32px] shadow-2xl relative overflow-hidden backdrop-blur-2xl">
-            <div className="absolute bottom-0 left-0 w-[50%] h-[50%] bg-purple-500/10 blur-[80px] rounded-full pointer-events-none transform-gpu"></div>
-            
-            <h2 className="text-2xl font-bold mb-5 text-white relative z-10">Tech Stack Architecture</h2>
-            <ul className="space-y-4 text-zinc-300 text-[1.1rem] relative z-10">
-              <li className="flex items-center gap-3">
-                <div className="w-2 h-2 rounded-full bg-indigo-400"></div>
-                <span><strong className="text-white font-semibold">Frontend Core</strong>: React + Vite for a blazing-fast SPA</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <div className="w-2 h-2 rounded-full bg-purple-400"></div>
-                <span><strong className="text-white font-semibold">Styling</strong>: Tailwind CSS for a highly optimized, fully hardware-accelerated UI</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <div className="w-2 h-2 rounded-full bg-rose-400"></div>
-                <span><strong className="text-white font-semibold">Motion</strong>: Framer Motion pushing silky smooth UX micro-interactions</span>
-              </li>
-            </ul>
-          </section>
+    <div className="max-w-4xl mx-auto pb-24 pt-16 px-6 md:px-12">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.8, ease: "easeOut" }}
+      >
+        <div className="mb-6 flex items-center gap-3 text-emerald-600 bg-emerald-50 w-fit px-4 py-2 rounded-full border border-emerald-100 font-medium text-sm">
+          <Sparkles size={16} /> Welcome to the new era
         </div>
-      </main>
+
+        <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-8 text-black">
+          Intelligence, <br />
+          <span className="text-zinc-400">distilled.</span>
+        </h1>
+        
+        <p className="text-xl md:text-2xl text-zinc-600 font-light max-w-2xl leading-relaxed mb-16 tracking-tight">
+          Aura is not just another chatbot. It is a brilliant, minimalist interface designed to reduce friction between human intent and synthetic intelligence. Pure signal, zero noise.
+        </p>
+
+        <div className="grid md:grid-cols-3 gap-6 mb-24">
+          <FeatureCard 
+            icon={<Terminal size={24} className="text-black" />}
+            title="Raw Power"
+            desc="Built on next-generation neural architecture that guarantees instant reasoning and context retention."
+            delay={0.2}
+          />
+          <FeatureCard 
+            icon={<Zap size={24} className="text-black" />}
+            title="Zero Latency"
+            desc="Hardware-accelerated edge inference provides responses as fluidly as your own thoughts."
+            delay={0.4}
+          />
+          <FeatureCard 
+            icon={<Shield size={24} className="text-black" />}
+            title="Secure by Design"
+            desc="End-to-end memory isolation. Your context and vectors remain exclusively yours."
+            delay={0.6}
+          />
+        </div>
+
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95 }}
+          whileInView={{ opacity: 1, scale: 1 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.8 }}
+          className="p-12 border border-zinc-200 bg-white rounded-[32px] relative overflow-hidden group shadow-[0_8px_40px_rgb(0,0,0,0.04)]"
+        >
+          <div className="absolute inset-0 bg-zinc-50 opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none" />
+          <div className="relative z-10">
+            <h2 className="text-3xl font-bold mb-4 text-black">Start the dialogue.</h2>
+            <p className="text-zinc-600 mb-8 max-w-md font-medium">
+              Experience the unfiltered capability of Aura today. No complex setup, no visual clutter.
+            </p>
+            <Link to="/" className="inline-flex items-center gap-2 bg-black text-white px-8 py-4 rounded-full font-semibold hover:scale-105 transition-transform active:scale-95 shadow-lg shadow-black/20">
+              Initialize <ArrowRight size={18} />
+            </Link>
+          </div>
+        </motion.div>
+
+      </motion.div>
     </div>
-  )
+  );
 }
 
-export default About
+function FeatureCard({ icon, title, desc, delay }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.5, delay }}
+      className="p-6 md:p-8 border border-zinc-100 hover:border-zinc-300 transition-colors bg-white rounded-[24px] shadow-sm hover:shadow-md"
+    >
+      <div className="w-14 h-14 rounded-2xl border border-zinc-200 flex items-center justify-center mb-6 bg-zinc-50 shadow-inner">
+        {icon}
+      </div>
+      <h3 className="text-xl font-bold mb-3 text-black">{title}</h3>
+      <p className="text-zinc-500 text-sm leading-relaxed font-medium">{desc}</p>
+    </motion.div>
+  );
+}

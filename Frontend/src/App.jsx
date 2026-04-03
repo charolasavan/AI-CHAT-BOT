@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, Paperclip, Sparkles, ArrowRight } from "lucide-react";
+import { ArrowUp, Paperclip, Bot, User, Sparkles } from "lucide-react";
+import apiClient from "./api/apiClient";
 
-// Removed App.css and converted elements for maximum performance utilizing Tailwind CSS
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 function App() {
   const [messages, setMessages] = useState([
     {
       id: "welcome-message",
       from: "bot",
-      text: "👋 **Hello there.** I'm your AI intelligence partner. How can I help you today?",
+      text: "👋 **Welcome.** I am Aura, your pristine intelligence partner. What shall we create together today?",
     },
   ]);
 
@@ -36,7 +35,7 @@ function App() {
   async function streamBotReply(search, botMessageId) {
     try {
       const res = await fetch(
-        `${API_BASE_URL}/user/stream-chat?search=${encodeURIComponent(search)}`
+        `${API_URL}/user/stream-chat?search=${encodeURIComponent(search)}`
       );
 
       if (!res.body) throw new Error("No stream found");
@@ -107,7 +106,7 @@ function App() {
       {
         id: botId,
         from: "bot",
-        text: currentFile ? "Analyzing document..." : "...",
+        text: currentFile ? "Parsing file..." : "...",
       },
     ]);
 
@@ -121,7 +120,7 @@ function App() {
         formData.append("file", currentFile);
 
         const uploadRes = await fetch(
-          `${API_BASE_URL}/user/upload-file?user_id=${userId}`,
+          `${API_URL}/user/upload-file?user_id=${userId}`,
           { method: "POST", body: formData }
         );
 
@@ -146,63 +145,50 @@ function App() {
   };
 
   return (
-    <div className="flex items-center justify-center h-screen w-screen bg-zinc-950 font-sans selection:bg-indigo-500/30">
+    <div className="flex flex-col h-[calc(100vh-5rem)] w-full max-w-5xl mx-auto px-4 md:px-8 pt-6 pb-6">
 
-      {/* High-performance background glow (Hardware Accelerated) */}
-      <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-indigo-600/20 blur-[120px] rounded-full mix-blend-screen opacity-50 transform-gpu"></div>
-        <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-purple-600/20 blur-[120px] rounded-full mix-blend-screen opacity-50 transform-gpu"></div>
-      </div>
+      {/* Top Header inside main content */}
+      <header className="flex items-center justify-between pb-6 mb-2">
+        <div>
+          <h1 className="text-3xl font-black tracking-tight text-zinc-900 flex items-center gap-2">
+            Aura <Sparkles size={24} className="text-zinc-300" />
+          </h1>
+          <p className="text-zinc-500 text-sm font-medium">Model: Aura-Omni</p>
+        </div>
+      </header>
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: "easeOut" }}
-        className="relative z-10 w-full max-w-4xl h-[100dvh] md:h-[92vh] flex flex-col bg-[#161618]/90 border-0 md:border md:border-white/[0.08] shadow-2xl md:rounded-[32px] overflow-hidden backdrop-blur-2xl"
-      >
-        {/* Header */}
-        <header className="px-6 md:px-10 py-5 flex items-center justify-between z-20 bg-gradient-to-b from-[#161618] to-transparent">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-500 via-purple-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-purple-500/20">
-              <Sparkles size={18} className="text-white" />
-            </div>
-            <h1 className="text-[22px] font-bold tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent">
-              Aura AI
-            </h1>
-          </div>
-        </header>
+      {/* Main Chat Box - White Card UI */}
+      <div className="flex-1 w-full flex flex-col bg-white border border-zinc-200/80 rounded-[32px] overflow-hidden shadow-[0_8px_30px_rgb(0,0,0,0.04)] mb-2 relative">
 
-        {/* Messages */}
-        <div className="flex-1 overflow-y-auto px-4 md:px-10 pb-8 flex flex-col gap-8 scroll-smooth z-10 custom-scroll">
+        <div className="flex-1 overflow-y-auto px-6 md:px-10 py-10 flex flex-col gap-10 scroll-smooth custom-scroll bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-zinc-50/50 via-white to-white">
           <AnimatePresence>
             {messages.map((msg) => (
               <motion.div
                 key={msg.id}
                 initial={{ opacity: 0, scale: 0.98, y: 15 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
-                transition={{ duration: 0.3 }}
-                className={`flex gap-5 max-w-[88%] ${msg.from === "user" ? "self-end flex-row-reverse" : "self-start"
-                  }`}
+                transition={{ duration: 0.4, ease: "easeOut" }}
+                className={`flex gap-4 max-w-[85%] ${msg.from === "user" ? "self-end flex-row-reverse" : "self-start"}`}
               >
-                {msg.from === "bot" && (
-                  <div className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center bg-gradient-to-br from-rose-500 via-purple-600 to-indigo-500 text-white shadow-md">
-                    <Sparkles size={14} />
-                  </div>
-                )}
+                {/* Avatar */}
+                <div className={`w-8 h-8 md:w-10 md:h-10 rounded-2xl flex-shrink-0 flex items-center justify-center border shadow-sm ${msg.from === 'bot' ? 'bg-black text-white border-black' : 'bg-zinc-100 text-zinc-600 border-zinc-200'}`}>
+                  {msg.from === 'bot' ? <Bot size={18} /> : <User size={18} />}
+                </div>
 
+                {/* Message Bubble */}
                 <div
-                  className={`text-[1.05rem] leading-relaxed relative prose ${msg.from === "user"
-                    ? "bg-white/10 px-5 py-3.5 rounded-2xl rounded-tr-sm text-white border border-white/[0.05]"
-                    : "py-1 text-zinc-200"
+                  className={`text-[1.05rem] leading-relaxed relative prose max-w-none ${msg.from === "user"
+                    ? "bg-zinc-50 px-6 py-4 rounded-3xl rounded-tr-md text-zinc-800 border border-zinc-200"
+                    : "py-2 text-zinc-700"
                     }`}
                 >
                   <ReactMarkdown>{msg.text}</ReactMarkdown>
 
                   {loadingId === msg.id && (
                     <motion.span
-                      animate={{ opacity: [0.2, 1, 0.2] }}
+                      animate={{ opacity: [0.3, 1, 0.3] }}
                       transition={{ duration: 1.5, repeat: Infinity }}
-                      className="inline-block w-2.5 h-4 ml-1.5 bg-indigo-400 align-middle rounded-sm"
+                      className="inline-block w-2.5 h-4 ml-2 bg-black align-middle"
                     />
                   )}
                 </div>
@@ -213,12 +199,12 @@ function App() {
         </div>
 
         {/* Input Area */}
-        <div className="px-4 md:px-10 pb-6 md:pb-8 pt-2 z-20 bg-gradient-to-t from-[#161618] via-[#161618] to-transparent">
+        <div className="px-6 md:px-10 pb-8 pt-4 bg-white border-t border-zinc-100 z-10">
           <form
-            className="flex items-end gap-3 bg-[#1E1E20]/80 border border-white/[0.08] backdrop-blur-md rounded-3xl p-2 transition-all duration-300 focus-within:border-purple-500/50 focus-within:ring-4 focus-within:ring-purple-500/10 shadow-xl"
+            className="flex items-end gap-3 bg-zinc-50 border border-zinc-200 rounded-[24px] p-2 hover:bg-zinc-100/50 transition-colors shadow-sm focus-within:bg-white focus-within:border-zinc-300 focus-within:shadow-md"
             onSubmit={handleSend}
           >
-            <label className="w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-full text-zinc-400 cursor-pointer hover:bg-white/5 hover:text-white transition-colors">
+            <label className="w-12 h-12 flex-shrink-0 flex items-center justify-center rounded-2xl text-zinc-400 cursor-pointer hover:bg-zinc-200 hover:text-black transition-all">
               <input
                 type="file"
                 onChange={(e) => setFile(e.target.files?.[0] || null)}
@@ -227,37 +213,39 @@ function App() {
               <Paperclip size={20} />
             </label>
 
-            <div className="flex-1 min-h-[44px] flex flex-col justify-center relative">
+            <div className="flex-1 min-h-[48px] flex flex-col justify-center relative px-2">
               <input
                 type="text"
-                className="w-full bg-transparent border-none outline-none text-white font-sans text-[1.05rem] py-2 placeholder-zinc-500"
-                placeholder="Ask Aura anything..."
+                className="w-full bg-transparent border-none outline-none text-zinc-800 font-sans text-[1.1rem] py-2 placeholder-zinc-400"
+                placeholder="Ask anything..."
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
               />
               {file && (
-                <div className="absolute bottom-full left-0 mb-3 text-xs bg-white/10 px-3 py-1.5 rounded-lg text-purple-300 backdrop-blur-sm border border-white/5 whitespace-nowrap overflow-hidden text-ellipsis max-w-full">
-                  {file.name}
+                <div className="absolute bottom-[110%] left-0 mb-2 text-xs bg-black text-white px-3 py-2 rounded-xl text-ellipsis overflow-hidden whitespace-nowrap max-w-full font-medium shadow-xl ml-2 flex items-center gap-2">
+                  <Paperclip size={12} /> {file.name}
                 </div>
               )}
             </div>
 
             <button
-              className={`w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-full transition-all duration-300 ${input.trim() || file
-                ? "bg-white text-black hover:scale-105 active:scale-95 cursor-pointer shadow-lg shadow-white/20"
-                : "bg-white/5 text-zinc-500 cursor-not-allowed"
+              className={`w-12 h-12 flex-shrink-0 flex items-center justify-center rounded-2xl transition-all duration-300 ${input.trim() || file
+                ? "bg-black text-white hover:scale-105 active:scale-95 cursor-pointer shadow-md shadow-black/20"
+                : "bg-zinc-200 text-zinc-400 cursor-not-allowed"
                 }`}
               type="submit"
               disabled={!input.trim() && !file}
             >
-              <ArrowRight size={20} />
+              <ArrowUp size={22} className={input.trim() || file ? "text-white" : "text-zinc-500"} />
             </button>
           </form>
-          <p className="text-center text-xs text-zinc-500 mt-4 font-medium">
-            Aura AI can make mistakes. Consider verifying important information.
-          </p>
+          <div className="flex justify-center mt-3">
+            <p className="text-xs text-zinc-400 font-medium tracking-tight">
+              Aura can make mistakes. Check important info.
+            </p>
+          </div>
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }

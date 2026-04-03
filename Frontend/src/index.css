@@ -5,24 +5,24 @@
 }
 
 body {
-  @apply bg-zinc-950 text-white overflow-hidden pt-0 m-0;
+  @apply bg-[#F9FAFB] text-zinc-900 pt-0 m-0 min-h-screen;
 }
 
 /* Custom Markdown styles for the bot messages */
 .prose p {
-  @apply mb-3 last:mb-0;
+  @apply mb-3 last:mb-0 text-zinc-700;
 }
 .prose pre {
-  @apply bg-black/40 p-4 rounded-xl border border-white/10 overflow-x-auto my-3 font-mono text-sm;
+  @apply bg-zinc-100 p-4 rounded-xl border border-zinc-200 overflow-x-auto my-3 font-mono text-sm text-zinc-800 shadow-inner;
 }
 .prose code {
-  @apply bg-black/30 px-1.5 py-0.5 rounded-md text-purple-400 font-mono text-[0.9em];
+  @apply bg-zinc-100/80 px-1.5 py-0.5 rounded-md text-zinc-900 font-mono text-[0.9em] border border-zinc-200;
 }
 .prose strong {
-  @apply text-white font-semibold;
+  @apply text-zinc-900 font-semibold;
 }
 .prose a {
-  @apply text-indigo-400 hover:text-indigo-300 underline underline-offset-4;
+  @apply text-zinc-600 hover:text-black underline underline-offset-4 decoration-zinc-300 hover:decoration-black transition-colors;
 }
 
 /* Scrollbar styling */
@@ -33,9 +33,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.1);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.25);
 }
