@@ -1,5 +1,6 @@
 from fastapi import APIRouter, UploadFile, File, Depends
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, JSONResponse
+from fastapi import Request, Response
 from fastapi.concurrency import run_in_threadpool
 from app.db.dependencies import get_chroma_collection
 from app.services.embeddings import get_embedding
@@ -16,12 +17,33 @@ router = APIRouter(prefix="/user", tags=["Chat"])
 UPLOAD_DIR = "uploads"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
+ALLOWED_ORIGINS = {
+    "https://aura-talk-ai.vercel.app",
+    "http://localhost:5173",
+}
+
+def build_cors_headers(request: Request):
+    origin = request.headers.get("origin")
+    if origin in ALLOWED_ORIGINS:
+        return {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Access-Control-Allow-Methods": "GET,POST,OPTIONS,DELETE",
+            "Access-Control-Allow-Headers": "Authorization,Content-Type",
+        }
+    return {}
+
+@router.options("/upload-file")
+async def upload_file_options(request: Request):
+    return Response(status_code=204, headers=build_cors_headers(request))
+
 
 # =========================================================
 # 📂 Upload File
 # =========================================================
 @router.post("/upload-file")
 async def upload_file(
+    request: Request,
     file: UploadFile = File(...),
     collection=Depends(get_chroma_collection)
 ):
@@ -34,7 +56,11 @@ async def upload_file(
         chunks = await run_in_threadpool(extract_file_text, file_path)
 
         if not chunks:
-            return {"message": "❌ No readable content found in file"}
+            return JSONResponse(
+                {"message": "❌ No readable content found in file"},
+                status_code=400,
+                headers=build_cors_headers(request),
+            )
 
         embeddings = await run_in_threadpool(get_embedding, chunks)
 
@@ -46,7 +72,19 @@ async def upload_file(
             metadatas=[{"source": file.filename} for _ in chunks]
         )
 
-        return {"message": "✅ File indexed successfully"}
+        return JSONResponse(
+            {"message": "✅ File indexed successfully"},
+            headers=build_cors_headers(request),
+        )
+
+    except Exception as e:
+        import traceback
+        print(f"❌ upload_file error: {traceback.format_exc()}")
+        return JSONResponse(
+            {"detail": f"Upload failed: {str(e)}"},
+            status_code=500,
+            headers=build_cors_headers(request),
+        )
 
     finally:
         await file.close()
@@ -59,6 +97,7 @@ async def upload_file(
 # =========================================================
 @router.get("/stream-chat")
 async def stream_chat(
+    request: Request,
     search: str,
     collection=Depends(get_chroma_collection)
 ):
@@ -158,7 +197,8 @@ async def stream_chat(
 
     return StreamingResponse(
         response_generator(),
-        media_type="text/event-stream"
+        media_type="text/event-stream",
+        headers=build_cors_headers(request),
     )
 
 
@@ -232,18 +272,19 @@ async def gemini_fallback(query: str, collection, context: str = ""):
 # 🔍 View All Data
 # =========================================================
 @router.get("/get-data")
-async def get_data(collection=Depends(get_chroma_collection)):
-    return await run_in_threadpool(
+async def get_data(request: Request, collection=Depends(get_chroma_collection)):
+    data = await run_in_threadpool(
         collection.get,
         include=["documents", "metadatas"]
     )
+    return JSONResponse(data, headers=build_cors_headers(request))
 
 
 # =========================================================
 # 🗑 Delete All Data
 # =========================================================
 @router.delete("/delete-all")
-async def delete_all(collection=Depends(get_chroma_collection)):
+async def delete_all(request: Request, collection=Depends(get_chroma_collection)):
 
     data = await run_in_threadpool(collection.get)
     ids = data.get("ids", [])
@@ -251,4 +292,7 @@ async def delete_all(collection=Depends(get_chroma_collection)):
     if ids:
         await run_in_threadpool(collection.delete, ids=ids)
 
-    return {"message": "🗑 All data deleted successfully"}
+    return JSONResponse(
+        {"message": "🗑 All data deleted successfully"},
+        headers=build_cors_headers(request),
+    )

@@ -1,9 +1,17 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 from fastapi.middleware.cors import CORSMiddleware
+import traceback
 
 from app.api import user
 from app.db.chroma import init_chroma
+
+# ✅ Allowed origins list (keep in sync with CORSMiddleware below)
+ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "https://aura-talk-ai.vercel.app",
+]
 
 
 @asynccontextmanager
@@ -20,17 +28,35 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# ✅ CORS MUST be added FIRST — before routes — so it applies to ALL responses including 500 errors
+# ✅ CORS middleware — must be registered BEFORE routes
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",               # local dev
-        "https://aura-talk-ai.vercel.app",     # your frontend ✅
-    ],
-    allow_credentials=True,   # IMPORTANT for POST/file upload
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+# ✅ Global exception handler — injects CORS headers even on 500 crashes
+# This prevents the browser from seeing "No Access-Control-Allow-Origin"
+# when the server throws an unhandled exception.
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    origin = request.headers.get("origin", "")
+    headers = {}
+    if origin in ALLOWED_ORIGINS:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+
+    print(f"❌ Unhandled exception on {request.url}:\n{traceback.format_exc()}")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"Internal server error: {str(exc)}"},
+        headers=headers,
+    )
+
+
 # ✅ Routes
 @app.get("/healthz")
 def health_check():
