@@ -23,13 +23,21 @@ MODEL_NAME = "gemini-2.0-flash"
 # ==========================================
 async def generate_gemini_stream(prompt: str) -> AsyncGenerator[str, None]:
     try:
-        # In google-genai v1.x, generate_content_stream is an async generator — do NOT await it
-        async for chunk in client.aio.models.generate_content_stream(
+        from fastapi.concurrency import run_in_threadpool
+        # Using synchronous generation to bypass SDK's async streaming bug
+        response = await run_in_threadpool(
+            client.models.generate_content,
             model=MODEL_NAME,
             contents=prompt,
-        ):
-            if chunk.text:
-                yield chunk.text
+        )
+        if response.text:
+            text = response.text
+            # Artificially yield chunks for streaming UX
+            chunk_size = 30
+            for i in range(0, len(text), chunk_size):
+                yield text[i:i+chunk_size]
+                import asyncio
+                await asyncio.sleep(0.02)
 
     except Exception as e:
         print("Gemini Stream Error:", e)

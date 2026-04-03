@@ -17,7 +17,7 @@ def _embed_single(text: str) -> list:
     """Embed a single string using Gemini (stable model)."""
     try:
         res = _client.models.embed_content(
-            model="models/embedding-001",  # ✅ CORRECT MODEL
+            model="gemini-embedding-001",  # ✅ CORRECT MODEL
             contents=text
         )
         return list(res.embeddings[0].values)
