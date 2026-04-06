@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ArrowUp, Paperclip, Bot, User, Sparkles } from "lucide-react";
 import apiClient from "./api/apiClient";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = import.meta.env.VITE_API_URL;
 
 function App() {
   const [messages, setMessages] = useState([
