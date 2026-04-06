@@ -19,6 +19,23 @@ MODEL_NAME = "gemini-2.0-flash"
 
 
 # ==========================================
+# 🔹 Rate Limit Detection Helper
+# ==========================================
+def is_rate_limit_error(error: Exception) -> bool:
+    """Check if the error is a Gemini API rate limit / quota exceeded error."""
+    error_str = str(error).lower()
+    rate_limit_keywords = [
+        "429",
+        "resource exhausted",
+        "resourceexhausted",
+        "quota",
+        "rate limit",
+        "too many requests",
+    ]
+    return any(keyword in error_str for keyword in rate_limit_keywords)
+
+
+# ==========================================
 # 🔹 Streaming Response
 # ==========================================
 async def generate_gemini_stream(prompt: str) -> AsyncGenerator[str, None]:
@@ -41,4 +58,7 @@ async def generate_gemini_stream(prompt: str) -> AsyncGenerator[str, None]:
 
     except Exception as e:
         print("Gemini Stream Error:", e)
-        yield f"⚠ Gemini failed: {str(e)}"
+        if is_rate_limit_error(e):
+            yield "⚠ RATE_LIMIT_EXCEEDED"
+        else:
+            yield f"⚠ Gemini failed: {str(e)}"

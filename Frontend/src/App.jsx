@@ -44,6 +44,36 @@ function App() {
       const decoder = new TextDecoder();
       let buffer = "";
 
+      // Queue to hold incoming text chunks; typewriter loop drains it
+      const charQueue = [];
+      let streamDone = false;
+
+      // Helper: small delay
+      const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      // --- Typewriter rendering loop (runs in parallel) ---
+      const typewriterLoop = async () => {
+        let displayText = "";
+        while (!streamDone || charQueue.length > 0) {
+          if (charQueue.length > 0) {
+            const char = charQueue.shift();
+            displayText += char;
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === botMessageId ? { ...msg, text: displayText } : msg
+              )
+            );
+            await delay(18); // typing speed per character
+          } else {
+            await delay(30); // wait for more data
+          }
+        }
+      };
+
+      // Start typewriter in background
+      const typewriterPromise = typewriterLoop();
+
+      // --- Stream reading loop ---
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -61,17 +91,36 @@ function App() {
               // Fallback to raw text
             }
 
-            setMessages((prev) =>
-              prev.map((msg) =>
-                msg.id === botMessageId
-                  ? { ...msg, text: msg.text === "..." ? cleanText : msg.text + cleanText }
-                  : msg
-              )
-            );
+            // Detect rate limit message and show it immediately
+            if (typeof cleanText === "string" && (cleanText.includes("API limit reached") || cleanText.includes("RATE_LIMIT_EXCEEDED"))) {
+              streamDone = true;
+              charQueue.length = 0; // clear queue
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === botMessageId
+                    ? { ...msg, text: "⚠️ **API limit reached.** The Gemini AI free-tier quota has been exceeded. Please try again after some time." }
+                    : msg
+                )
+              );
+              setLoadingId(null);
+              return;
+            }
+
+            // Push each character into the typewriter queue
+            if (typeof cleanText === "string") {
+              for (const ch of cleanText) {
+                charQueue.push(ch);
+              }
+            }
           }
         }
         buffer = parts[parts.length - 1];
       }
+
+      // Signal stream is finished, then wait for typewriter to drain
+      streamDone = true;
+      await typewriterPromise;
+
     } catch (err) {
       setMessages((prev) =>
         prev.map((msg) =>

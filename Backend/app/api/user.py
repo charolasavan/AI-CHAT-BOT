@@ -5,7 +5,7 @@ from fastapi.concurrency import run_in_threadpool
 from app.db.dependencies import get_chroma_collection
 from app.services.embeddings import get_embedding
 from app.services.pdf_to_text import extract_file_text
-from app.services.gemini_service import generate_gemini_stream
+from app.services.gemini_service import generate_gemini_stream, is_rate_limit_error
 
 import json
 import uuid
@@ -193,7 +193,10 @@ async def stream_chat(
                 yield f"data: {json.dumps(chunk)}\n\n"
 
         except Exception as e:
-            yield f"data: ⚠ Error: {str(e)}\n\n"
+            if is_rate_limit_error(e):
+                yield f"data: {json.dumps('⚠️ **API limit reached.** The Gemini API free-tier quota has been exceeded. Please try again later.')}\n\n"
+            else:
+                yield f"data: ⚠ Error: {str(e)}\n\n"
 
     return StreamingResponse(
         response_generator(),
@@ -226,6 +229,11 @@ async def gemini_fallback(query: str, collection, context: str = ""):
 
     async for chunk in generate_gemini_stream(prompt):
         full_answer += chunk
+        # If rate limit hit, replace entire answer with clean message
+        if "RATE_LIMIT_EXCEEDED" in full_answer:
+            yield "\n\n⚠️ **API limit reached.** The Gemini API free-tier quota has been exceeded. Please try again later."
+            print("⚠️ Gemini rate limit exceeded, skipping storage.")
+            return
         yield chunk
 
     if not full_answer or len(full_answer) < 20:

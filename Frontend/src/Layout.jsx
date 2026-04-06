@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Bot, MessageSquare, Compass, BookOpen } from "lucide-react";
+import { Bot, MessageSquare, Compass, BookOpen, ShieldAlert } from "lucide-react";
 
 export default function Layout() {
   const location = useLocation();
@@ -31,6 +31,7 @@ export default function Layout() {
             <NavLink to="/" icon={<MessageSquare size={18} />} label="Chat" current={location.pathname === "/"} />
             <NavLink to="/blog" icon={<BookOpen size={18} />} label="Journal" current={location.pathname.startsWith("/blog")} />
             <NavLink to="/about" icon={<Compass size={18} />} label="About" current={location.pathname === "/about"} />
+            <NavLink to="/disclaimer" icon={<ShieldAlert size={18} />} label="Disclaimer" current={location.pathname === "/disclaimer"} />
           </div>
         </div>
       </motion.nav>
