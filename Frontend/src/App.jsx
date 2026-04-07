@@ -260,6 +260,7 @@ function App() {
             <label className="w-12 h-12 flex-shrink-0 flex items-center justify-center rounded-2xl text-zinc-400 cursor-pointer hover:bg-zinc-200 hover:text-black transition-all">
               <input
                 type="file"
+                accept=".pdf,.txt,.docx,.csv"
                 onChange={(e) => setFile(e.target.files?.[0] || null)}
                 hidden
               />

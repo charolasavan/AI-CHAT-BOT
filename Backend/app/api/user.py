@@ -47,7 +47,8 @@ async def upload_file(
     file: UploadFile = File(...),
     collection=Depends(get_chroma_collection)
 ):
-    file_path = os.path.join(UPLOAD_DIR, f"{uuid.uuid4()}.pdf")
+    ext = os.path.splitext(file.filename)[1] or ".pdf"
+    file_path = os.path.join(UPLOAD_DIR, f"{uuid.uuid4()}{ext}")
 
     try:
         with open(file_path, "wb") as buffer:
@@ -139,8 +140,14 @@ async def stream_chat(
 
             if not docs:
                 print("🤖 No data found. Asking Gemini...")
-                async for chunk in gemini_fallback(query, collection):
-                    yield f"data: {json.dumps(chunk)}\n\n"
+                try:
+                    async for chunk in gemini_fallback(query, collection):
+                        yield f"data: {json.dumps(chunk)}\n\n"
+                except Exception as ge:
+                    if is_rate_limit_error(ge):
+                        yield f"data: {json.dumps('⚠️ **API limit reached.** No data found in database and Gemini quota exceeded. Please try again later.')}\n\n"
+                    else:
+                        yield f"data: {json.dumps(f'⚠ Error: {str(ge)}')}\n\n"
                 return
 
             paired = list(zip(docs, distances))
@@ -153,7 +160,7 @@ async def stream_chat(
 
             print(f"📊 Debug Similarity: {cosine_similarity}")
 
-            MIN_SIMILARITY = 0.55   # Requires purely strong similarity to spit raw DB directly
+            MIN_SIMILARITY = 0.35   # Lowered threshold to return DB results more readily
 
             # Combine top 3 most relevant documents together as our synthesis context pool
             # So if a user asks "Who is Savan", multiple chunks containing pieces of info about Savan are joined.
@@ -189,14 +196,19 @@ async def stream_chat(
             print(f"🤖 Calling Gemini RAG Generator...")
 
             # Pass the aggregated best retrieved documents to Gemini as context
-            async for chunk in gemini_fallback(query, collection, context=aggregated_context):
-                yield f"data: {json.dumps(chunk)}\n\n"
+            try:
+                async for chunk in gemini_fallback(query, collection, context=aggregated_context):
+                    yield f"data: {json.dumps(chunk)}\n\n"
+            except Exception as gemini_err:
+                if is_rate_limit_error(gemini_err):
+                    # Gemini rate limited — fall back to best DB result instead of error
+                    print("⚠️ Gemini rate limited. Returning best DB result instead.")
+                    yield f"data: {json.dumps(f'**[Source: Database (Confidence: {cosine_similarity:.2f})]** ' + aggregated_context)}\n\n"
+                else:
+                    yield f"data: {json.dumps(f'⚠ Error: {str(gemini_err)}')}\n\n"
 
         except Exception as e:
-            if is_rate_limit_error(e):
-                yield f"data: {json.dumps('⚠️ **API limit reached.** The Gemini API free-tier quota has been exceeded. Please try again later.')}\n\n"
-            else:
-                yield f"data: ⚠ Error: {str(e)}\n\n"
+            yield f"data: {json.dumps(f'⚠ Error: {str(e)}')}\n\n"
 
     return StreamingResponse(
         response_generator(),

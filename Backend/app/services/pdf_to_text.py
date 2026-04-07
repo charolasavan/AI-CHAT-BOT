@@ -1,6 +1,7 @@
 import fitz
 import re
 import os
+import csv
 
 
 # ===============================
@@ -14,6 +15,12 @@ def extract_file_text(file_path: str):
 
     elif ext == ".txt":
         return extract_txt_text(file_path)
+
+    elif ext == ".docx":
+        return extract_docx_text(file_path)
+
+    elif ext == ".csv":
+        return extract_csv_text(file_path)
 
     return []
 
@@ -41,6 +48,38 @@ def extract_txt_text(file_path: str):
         text = f.read()
 
     return process_text(text)
+
+
+# ===============================
+# 📄 Extract DOCX
+# ===============================
+def extract_docx_text(file_path: str):
+    try:
+        from docx import Document
+        doc = Document(file_path)
+        text = " ".join([p.text for p in doc.paragraphs if p.text.strip()])
+        return process_text(text)
+    except ImportError:
+        print("⚠️ python-docx not installed. Install with: pip install python-docx")
+        return []
+    except Exception as e:
+        print(f"❌ DOCX extraction error: {e}")
+        return []
+
+
+# ===============================
+# 📄 Extract CSV
+# ===============================
+def extract_csv_text(file_path: str):
+    try:
+        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+            reader = csv.reader(f)
+            rows = [" | ".join(row) for row in reader if any(row)]
+        text = "\n".join(rows)
+        return process_text(text)
+    except Exception as e:
+        print(f"❌ CSV extraction error: {e}")
+        return []
 
 
 # ===============================
