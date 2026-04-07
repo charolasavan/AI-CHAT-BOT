@@ -1,62 +1,60 @@
 import fitz
 import re
-import os
 import csv
+import io
 
 
 # ===============================
-# 📂 Extract File Text
+# 📂 Extract File Text (In-Memory)
 # ===============================
-def extract_file_text(file_path: str):
-    ext = os.path.splitext(file_path)[1].lower()
+def extract_file_text_from_bytes(file_bytes: bytes, filename: str):
+    """Extract text from file bytes without saving to disk."""
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
-    if ext == ".pdf":
-        return extract_pdf_text(file_path)
+    if ext == "pdf":
+        return extract_pdf_from_bytes(file_bytes)
 
-    elif ext == ".txt":
-        return extract_txt_text(file_path)
+    elif ext == "txt":
+        return extract_txt_from_bytes(file_bytes)
 
-    elif ext == ".docx":
-        return extract_docx_text(file_path)
+    elif ext == "docx":
+        return extract_docx_from_bytes(file_bytes)
 
-    elif ext == ".csv":
-        return extract_csv_text(file_path)
+    elif ext == "csv":
+        return extract_csv_from_bytes(file_bytes)
 
     return []
 
 
 # ===============================
-# 📄 Extract PDF
+# 📄 Extract PDF (from bytes)
 # ===============================
-def extract_pdf_text(file_path: str):
-    doc = fitz.open(file_path)
+def extract_pdf_from_bytes(file_bytes: bytes):
+    doc = fitz.open(stream=file_bytes, filetype="pdf")
     text = ""
 
     for page in doc:
         text += page.get_text("text") + " "
 
     doc.close()
-
     return process_text(text)
 
 
 # ===============================
-# 📄 Extract TXT
+# 📄 Extract TXT (from bytes)
 # ===============================
-def extract_txt_text(file_path: str):
-    with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-        text = f.read()
-
+def extract_txt_from_bytes(file_bytes: bytes):
+    text = file_bytes.decode("utf-8", errors="ignore")
     return process_text(text)
 
 
 # ===============================
-# 📄 Extract DOCX
+# 📄 Extract DOCX (from bytes)
 # ===============================
-def extract_docx_text(file_path: str):
+def extract_docx_from_bytes(file_bytes: bytes):
     try:
         from docx import Document
-        doc = Document(file_path)
+        doc = Document(io.BytesIO(file_bytes))
         text = " ".join([p.text for p in doc.paragraphs if p.text.strip()])
         return process_text(text)
     except ImportError:
@@ -68,13 +66,13 @@ def extract_docx_text(file_path: str):
 
 
 # ===============================
-# 📄 Extract CSV
+# 📄 Extract CSV (from bytes)
 # ===============================
-def extract_csv_text(file_path: str):
+def extract_csv_from_bytes(file_bytes: bytes):
     try:
-        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-            reader = csv.reader(f)
-            rows = [" | ".join(row) for row in reader if any(row)]
+        text_content = file_bytes.decode("utf-8", errors="ignore")
+        reader = csv.reader(io.StringIO(text_content))
+        rows = [" | ".join(row) for row in reader if any(row)]
         text = "\n".join(rows)
         return process_text(text)
     except Exception as e:

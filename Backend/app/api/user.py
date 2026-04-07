@@ -4,18 +4,13 @@ from fastapi import Request, Response
 from fastapi.concurrency import run_in_threadpool
 from app.db.dependencies import get_chroma_collection
 from app.services.embeddings import get_embedding
-from app.services.pdf_to_text import extract_file_text
+from app.services.pdf_to_text import extract_file_text_from_bytes
 from app.services.gemini_service import generate_gemini_stream, is_rate_limit_error
 
 import json
 import uuid
-import os
-import shutil   
 
 router = APIRouter(prefix="/user", tags=["Chat"])
-
-UPLOAD_DIR = "uploads"
-os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 ALLOWED_ORIGINS = {
     "https://aura-talk-ai.vercel.app",
@@ -39,7 +34,7 @@ async def upload_file_options(request: Request):
 
 
 # =========================================================
-# 📂 Upload File
+# 📂 Upload File (In-Memory — No Disk Storage)
 # =========================================================
 @router.post("/upload-file")
 async def upload_file(
@@ -47,14 +42,17 @@ async def upload_file(
     file: UploadFile = File(...),
     collection=Depends(get_chroma_collection)
 ):
-    ext = os.path.splitext(file.filename)[1] or ".pdf"
-    file_path = os.path.join(UPLOAD_DIR, f"{uuid.uuid4()}{ext}")
-
     try:
-        with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
+        print(f"📂 Uploading file: {file.filename}")
 
-        chunks = await run_in_threadpool(extract_file_text, file_path)
+        # Read file into memory (no disk write)
+        file_bytes = await file.read()
+        print(f"💾 Read {len(file_bytes)} bytes into memory")
+
+        chunks = await run_in_threadpool(
+            extract_file_text_from_bytes, file_bytes, file.filename
+        )
+        print(f"📄 Extracted {len(chunks) if chunks else 0} chunks")
 
         if not chunks:
             return JSONResponse(
@@ -63,18 +61,37 @@ async def upload_file(
                 headers=build_cors_headers(request),
             )
 
+        print(f"🔢 Generating embeddings for {len(chunks)} chunks...")
         embeddings = await run_in_threadpool(get_embedding, chunks)
+
+        # Validate embeddings - reject empty ones
+        valid_pairs = [(c, e) for c, e in zip(chunks, embeddings) if e and len(e) > 0]
+        if not valid_pairs:
+            print("❌ All embeddings failed!")
+            return JSONResponse(
+                {"message": "❌ Failed to generate embeddings. Check API key."},
+                status_code=500,
+                headers=build_cors_headers(request),
+            )
+
+        valid_chunks, valid_embeddings = zip(*valid_pairs)
+        print(f"✅ Got {len(valid_chunks)} valid embeddings (out of {len(chunks)})")
+
+        ids = [str(uuid.uuid4()) for _ in valid_chunks]
+        print(f"📤 Storing {len(ids)} documents in ChromaDB...")
 
         await run_in_threadpool(
             collection.add,
-            ids=[str(uuid.uuid4()) for _ in chunks],
-            documents=chunks,
-            embeddings=embeddings,
-            metadatas=[{"source": file.filename} for _ in chunks]
+            ids=ids,
+            documents=list(valid_chunks),
+            embeddings=list(valid_embeddings),
+            metadatas=[{"source": file.filename} for _ in valid_chunks]
         )
 
+        print(f"✅ Successfully stored {len(ids)} chunks in ChromaDB!")
+
         return JSONResponse(
-            {"message": "✅ File indexed successfully"},
+            {"message": f"✅ File indexed successfully ({len(ids)} chunks stored)"},
             headers=build_cors_headers(request),
         )
 
@@ -89,8 +106,6 @@ async def upload_file(
 
     finally:
         await file.close()
-        if os.path.exists(file_path):
-            os.remove(file_path)
 
 
 # =========================================================
