@@ -10,7 +10,7 @@ collection = None
 CHROMA_API_KEY = os.getenv("CHROMA_DB_API_KEY")
 CHROMA_TENANT = os.getenv("CHROMA_TENANT")
 CHROMA_DB_NAME = os.getenv("CHROMA_DATABASE", "TestDemoDB")
-CHROMA_COLLECTION = os.getenv("CHROMA_COLLECTION", "TestVectoreDB")
+CHROMA_COLLECTION = os.getenv("CHROMA_COLLECTION", "GeminiVectorDB")
 
 
 def init_chroma():
@@ -37,7 +37,8 @@ def init_chroma():
             )
 
             collection = client.get_or_create_collection(
-                name=CHROMA_COLLECTION
+                name=CHROMA_COLLECTION,
+                metadata={"hnsw:space": "cosine"}
             )
 
             print("✅ Chroma Cloud connected")
@@ -51,7 +52,8 @@ def init_chroma():
     try:
         client = chromadb.Client()
         collection = client.get_or_create_collection(
-            name=CHROMA_COLLECTION
+            name=CHROMA_COLLECTION,
+            metadata={"hnsw:space": "cosine"}
         )
 
         print("✅ Local ChromaDB ready")

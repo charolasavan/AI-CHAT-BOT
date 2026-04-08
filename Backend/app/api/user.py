@@ -149,9 +149,9 @@ async def stream_chat(
                 if results and results.get("documents") and results["documents"][0]:
                     docs = results["documents"][0]
                     distances = results["distances"][0]
+                print(f"Chroma docs count: {len(docs)}, distances: {distances}")
             except Exception as e:
-                # If collection is completely empty, it might raise an exception
-                pass
+                print(f"⚠️ Chroma query failed: {e}")
 
             if not docs:
                 print("🤖 No data found. Asking Gemini...")
@@ -170,8 +170,9 @@ async def stream_chat(
 
             best_doc, best_distance = paired[0]
 
-            # In Chroma, L2 distance (d) on normalized vectors maps to Cosine Similarity = 1 - (d / 2)
-            cosine_similarity = round(max(0.0, 1.0 - (best_distance / 2.0)), 3)
+            # In Chroma with hnsw:space="cosine", distance is (1 - cosine_similarity).
+            # So similarity = 1 - distance.
+            cosine_similarity = round(max(0.0, 1.0 - best_distance), 3)
 
             print(f"📊 Debug Similarity: {cosine_similarity}")
 
@@ -271,36 +272,12 @@ async def gemini_fallback(query: str, collection, context: str = ""):
         print("Gemini API error detected, skipping storage.")
         return
 
-    # 🔎 Check duplicate before storing via deterministic metadata match
-    try:
-        existing = await run_in_threadpool(
-            collection.get,
-            where={"question": query},
-            limit=1
-        )
-        if existing and existing.get("ids"):
-            print("Duplicate answer found based on exact question metadata. Skipping storage.")
-            return
-    except Exception:
-        pass
+    # 🔎 Removed deterministic metadata match and ChromaDB addition.
+    # Storing Gemini responses back to the DB can pollute the Vector DB with non-PDF data.
+    # We want the database to ONLY contain uploaded PDFs, as requested.
 
-    embedding = await run_in_threadpool(
-        get_embedding, full_answer
-    )
 
-    await run_in_threadpool(
-        collection.add,
-        ids=[str(uuid.uuid4())],
-        documents=[full_answer],
-        embeddings=[embedding],
-        metadatas=[{
-            "source": "gemini",
-            "auto_generated": True,
-            "question": query
-        }]
-    )
-
-    print("📚 Learned new information and stored in database.")
+    print("✅ Answer streamed successfully (not saved to DB to keep vector space clean).")
 
 
 # =========================================================
