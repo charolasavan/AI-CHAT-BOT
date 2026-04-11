@@ -143,12 +143,13 @@ async def stream_chat(
                     collection.query,
                     query_embeddings=[query_embedding],
                     n_results=10,
-                    include=["documents", "distances"]
+                    include=["documents", "distances", "metadatas"]
                 )
                 
                 if results and results.get("documents") and results["documents"][0]:
                     docs = results["documents"][0]
                     distances = results["distances"][0]
+                    metadatas = results["metadatas"][0]
                 print(f"Chroma docs count: {len(docs)}, distances: {distances}")
             except Exception as e:
                 print(f"⚠️ Chroma query failed: {e}")
@@ -165,41 +166,55 @@ async def stream_chat(
                         yield f"data: {json.dumps(f'⚠ Error: {str(ge)}')}\n\n"
                 return
 
-            paired = list(zip(docs, distances))
+            paired = list(zip(docs, distances, metadatas))
             paired.sort(key=lambda x: x[1])
 
-            best_doc, best_distance = paired[0]
+            best_doc, best_distance, best_meta = paired[0]
             similarity = max(0.0, 1.0 - best_distance)
             print(f"📊 Best Database Context Distance: {best_distance} (Similarity: {similarity:.3f})")
 
-            # Combine top 3 most relevant documents together as our synthesis context pool
-            top_contexts = [doc for doc, dist in paired[:3]]
-            aggregated_context = "\n\n---\n\n".join(top_contexts)
-
-            # Validate if the vector is relevant enough (0.4 threshold is standard for text embeddings)
-            if similarity < 0.4:
-                print("🤖 Vector found is NOT relevant enough. Falling back to Groq API without context...")
-                try:
-                    async for chunk in groq_fallback(query, collection):
-                        yield f"data: {json.dumps(chunk)}\n\n"
-                except Exception as ge:
-                    if is_rate_limit_error(ge):
-                        yield f"data: {json.dumps('⚠️ **API limit reached.** Please try again later.')}\n\n"
-                    else:
-                        yield f"data: {json.dumps(f'⚠ Error: {str(ge)}')}\n\n"
+            # ========================================================
+            # SCENARIO 1: PERFECT EXACT DB MATCH (Cached AI response)
+            # ========================================================
+            if similarity >= 0.85 and best_meta.get("source") == "ai_memory":
+                print(f"⚡ Found exact cached AI response! Bypassing API completely to save quota.")
+                # We saved it as format 'Q: ...\nA: ...' so split out just the 'A: '
+                answer_only = best_doc.split("\nA: ", 1)[-1] if "\nA: " in best_doc else best_doc
+                yield f"data: {json.dumps(f'**[Source: Cached Memory]** ' + answer_only)}\n\n"
                 return
 
-            # RELEVANT Data found: Pass it to Groq API so it synthesizes a "Perfect Answer"
-            print(f"✅ Found highly relevant vector in database. Sending to AI for perfect formatting...")
+            # ========================================================
+            # SCENARIO 2: COMPLEX PROMPT / PDF VECTOR (Synthesis needed)
+            # ========================================================
+            # Lowered threshold to 0.20 to catch valid results (Gemini embeddings typically score lower)
+            if similarity >= 0.20:
+                print(f"✅ Found PDF context. Sending to AI API to generate a perfect result...")
+                top_contexts = [doc for doc, dist, meta in paired[:3]]
+                aggregated_context = "\n\n---\n\n".join(top_contexts)
+                
+                try:
+                    async for chunk in groq_fallback(query, collection, context=aggregated_context):
+                        yield f"data: {json.dumps(chunk)}\n\n"
+                except Exception as api_err:
+                    if is_rate_limit_error(api_err):
+                        # API quota exceeded: aggressively fallback to raw DB text so the user gets *something*
+                        yield f"data: {json.dumps(f'**[Source: Raw PDF Chunk]** ' + best_doc)}\n\n"
+                    else:
+                        yield f"data: {json.dumps(f'⚠ Error: {str(api_err)}')}\n\n"
+                return
+
+            # ========================================================
+            # SCENARIO 3: NO RELEVANT DB CONTEXT (General chatbot question)
+            # ========================================================
+            print("🤖 Vector found is NOT relevant enough. Falling back to Groq API as general bot...")
             try:
-                async for chunk in groq_fallback(query, collection, context=aggregated_context):
+                async for chunk in groq_fallback(query, collection):
                     yield f"data: {json.dumps(chunk)}\n\n"
-            except Exception as api_err:
-                if is_rate_limit_error(api_err):
-                    # If API fails, fall back to raw database result
-                    yield f"data: {json.dumps(f'**[Source: Database]** ' + best_doc)}\n\n"
+            except Exception as ge:
+                if is_rate_limit_error(ge):
+                    yield f"data: {json.dumps('⚠️ **API limit reached.** Please try again later.')}\n\n"
                 else:
-                    yield f"data: {json.dumps(f'⚠ Error: {str(api_err)}')}\n\n"
+                    yield f"data: {json.dumps(f'⚠ Error: {str(ge)}')}\n\n"
             return
 
         except Exception as e:
