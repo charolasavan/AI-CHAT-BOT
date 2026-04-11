@@ -234,7 +234,10 @@ async def groq_fallback(query: str, collection, context: str = ""):
 
     full_answer = ""
     
-    yield f"data: {json.dumps('**[Source: AI API]** ')}\n\n"
+    if context:
+        yield f"data: {json.dumps('**[Source: Database Synthesized by AI]** ')}\n\n"
+    else:
+        yield f"data: {json.dumps('**[Source: AI API]** ')}\n\n"
     
     system_msg = "You are a concise, helpful AI Chatbot."
     prompt = query
