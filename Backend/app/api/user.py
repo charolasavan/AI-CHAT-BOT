@@ -172,9 +172,13 @@ async def stream_chat(
             similarity = max(0.0, 1.0 - best_distance)
             print(f"📊 Best Database Context Distance: {best_distance} (Similarity: {similarity:.3f})")
 
+            # Combine top 3 most relevant documents together as our synthesis context pool
+            top_contexts = [doc for doc, dist in paired[:3]]
+            aggregated_context = "\n\n---\n\n".join(top_contexts)
+
             # Validate if the vector is relevant enough (0.4 threshold is standard for text embeddings)
             if similarity < 0.4:
-                print("🤖 Vector found is NOT relevant enough. Falling back to Groq API...")
+                print("🤖 Vector found is NOT relevant enough. Falling back to Groq API without context...")
                 try:
                     async for chunk in groq_fallback(query, collection):
                         yield f"data: {json.dumps(chunk)}\n\n"
@@ -185,9 +189,17 @@ async def stream_chat(
                         yield f"data: {json.dumps(f'⚠ Error: {str(ge)}')}\n\n"
                 return
 
-            # Return the database response since it matched the threshold
-            print(f"✅ Found highly relevant vector in database. Streaming raw DB result...")
-            yield f"data: {json.dumps(f'**[Source: Database]** ' + best_doc)}\n\n"
+            # RELEVANT Data found: Pass it to Groq API so it synthesizes a "Perfect Answer"
+            print(f"✅ Found highly relevant vector in database. Sending to AI for perfect formatting...")
+            try:
+                async for chunk in groq_fallback(query, collection, context=aggregated_context):
+                    yield f"data: {json.dumps(chunk)}\n\n"
+            except Exception as api_err:
+                if is_rate_limit_error(api_err):
+                    # If API fails, fall back to raw database result
+                    yield f"data: {json.dumps(f'**[Source: Database]** ' + best_doc)}\n\n"
+                else:
+                    yield f"data: {json.dumps(f'⚠ Error: {str(api_err)}')}\n\n"
             return
 
         except Exception as e:
