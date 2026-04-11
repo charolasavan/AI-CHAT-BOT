@@ -169,10 +169,24 @@ async def stream_chat(
             paired.sort(key=lambda x: x[1])
 
             best_doc, best_distance = paired[0]
-            print(f"📊 Best Database Context Distance: {best_distance}")
+            similarity = max(0.0, 1.0 - best_distance)
+            print(f"📊 Best Database Context Distance: {best_distance} (Similarity: {similarity:.3f})")
 
-            # Return the database response unconditionally, as requested by user
-            print(f"✅ Found relevant vector in database. Streaming raw DB result...")
+            # Validate if the vector is relevant enough (0.4 threshold is standard for text embeddings)
+            if similarity < 0.4:
+                print("🤖 Vector found is NOT relevant enough. Falling back to Groq API...")
+                try:
+                    async for chunk in groq_fallback(query, collection):
+                        yield f"data: {json.dumps(chunk)}\n\n"
+                except Exception as ge:
+                    if is_rate_limit_error(ge):
+                        yield f"data: {json.dumps('⚠️ **API limit reached.** Please try again later.')}\n\n"
+                    else:
+                        yield f"data: {json.dumps(f'⚠ Error: {str(ge)}')}\n\n"
+                return
+
+            # Return the database response since it matched the threshold
+            print(f"✅ Found highly relevant vector in database. Streaming raw DB result...")
             yield f"data: {json.dumps(f'**[Source: Database]** ' + best_doc)}\n\n"
             return
 
