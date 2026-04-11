@@ -5,7 +5,7 @@ from fastapi.concurrency import run_in_threadpool
 from app.db.dependencies import get_chroma_collection
 from app.services.embeddings import get_embedding
 from app.services.pdf_to_text import extract_file_text_from_bytes
-from app.services.gemini_service import generate_gemini_stream, is_rate_limit_error
+from app.services.groq_service import generate_groq_stream, is_rate_limit_error
 
 import json
 import uuid
@@ -153,14 +153,14 @@ async def stream_chat(
             except Exception as e:
                 print(f"⚠️ Chroma query failed: {e}")
 
-            if not docs:
-                print("🤖 No data found. Asking Gemini...")
+            if not docs or len(docs) == 0:
+                print("🤖 No data found in Vector DB. Asking Groq API...")
                 try:
-                    async for chunk in gemini_fallback(query, collection):
+                    async for chunk in groq_fallback(query, collection):
                         yield f"data: {json.dumps(chunk)}\n\n"
                 except Exception as ge:
                     if is_rate_limit_error(ge):
-                        yield f"data: {json.dumps('⚠️ **API limit reached.** No data found in database and Gemini quota exceeded. Please try again later.')}\n\n"
+                        yield f"data: {json.dumps('⚠️ **API limit reached.** No data found in database and API quota exceeded.')}\n\n"
                     else:
                         yield f"data: {json.dumps(f'⚠ Error: {str(ge)}')}\n\n"
                 return
@@ -169,59 +169,12 @@ async def stream_chat(
             paired.sort(key=lambda x: x[1])
 
             best_doc, best_distance = paired[0]
+            print(f"📊 Best Database Context Distance: {best_distance}")
 
-            # In Chroma with hnsw:space="cosine", distance is (1 - cosine_similarity).
-            # So similarity = 1 - distance.
-            cosine_similarity = round(max(0.0, 1.0 - best_distance), 3)
-
-            print(f"📊 Debug Similarity: {cosine_similarity}")
-
-            MIN_SIMILARITY = 0.35   # Lowered threshold to return DB results more readily
-
-            # Combine top 3 most relevant documents together as our synthesis context pool
-            # So if a user asks "Who is Savan", multiple chunks containing pieces of info about Savan are joined.
-            top_contexts = [doc for doc in docs[:3]]
-            aggregated_context = "\n\n---\n\n".join(top_contexts)
-
-            # ======================================
-            # 🔥 STEP 2: Keyword Boost
-            # ======================================
-            # If a user types a single word like "savan", vector similarity might be low due to short length.
-            # We can scan the top retrieved docs for an exact string match.
-            exact_match_doc = None
-            if len(query) >= 4:  # Avoid matching common words like 'is' or 'the' blindly
-                for doc, dist in paired:
-                    if query in doc.lower():
-                        exact_match_doc = doc
-                        break
-
-            if exact_match_doc:
-                print(f"✅ Found exact keyword match in database!")
-                yield f"data: {json.dumps('**[Source: Database]** ' + exact_match_doc)}\n\n"
-                return
-
-            if cosine_similarity >= MIN_SIMILARITY:
-                print(f"✅ Found exact context in database (Confidence: {cosine_similarity}). Streaming raw...")
-                yield f"data: {json.dumps(f'**[Source: Database (Confidence: {cosine_similarity:.2f})]** ' + best_doc)}\n\n"
-                return
-
-            # ======================================
-            # 🔥 STEP 3: Gemini RAG Fallback
-            # ======================================
-
-            print(f"🤖 Calling Gemini RAG Generator...")
-
-            # Pass the aggregated best retrieved documents to Gemini as context
-            try:
-                async for chunk in gemini_fallback(query, collection, context=aggregated_context):
-                    yield f"data: {json.dumps(chunk)}\n\n"
-            except Exception as gemini_err:
-                if is_rate_limit_error(gemini_err):
-                    # Gemini rate limited — fall back to best DB result instead of error
-                    print("⚠️ Gemini rate limited. Returning best DB result instead.")
-                    yield f"data: {json.dumps(f'**[Source: Database (Confidence: {cosine_similarity:.2f})]** ' + aggregated_context)}\n\n"
-                else:
-                    yield f"data: {json.dumps(f'⚠ Error: {str(gemini_err)}')}\n\n"
+            # Return the database response unconditionally, as requested by user
+            print(f"✅ Found relevant vector in database. Streaming raw DB result...")
+            yield f"data: {json.dumps(f'**[Source: Database]** ' + best_doc)}\n\n"
+            return
 
         except Exception as e:
             yield f"data: {json.dumps(f'⚠ Error: {str(e)}')}\n\n"
@@ -234,50 +187,57 @@ async def stream_chat(
 
 
 # =========================================================
-# 🔥 Gemini Fallback + Auto Store (No Duplicates)
+# 🔥 Groq Fallback + Auto Store AI Responses
 # =========================================================
-async def gemini_fallback(query: str, collection, context: str = ""):
+async def groq_fallback(query: str, collection, context: str = ""):
 
     full_answer = ""
     
-    yield f"data: {json.dumps('**[Source: Gemini]** ')}\n\n"
+    yield f"data: {json.dumps('**[Source: AI API]** ')}\n\n"
     
-    # Prompt engineering to augment Gemini with retrieved context
+    system_msg = "You are a concise, helpful AI Chatbot."
     prompt = query
     if context:
         prompt = (
-            "You are an intelligent, helpful AI Chatbot responding to a user.\n"
-            "Below is some relevant context extracted from our database. You must use this context to answer the user's query perfectly and synthesize the information if there are multiple parts.\n"
-            "If the context contains the answer, build a beautiful, readable, formatted answer out of it.\n"
-            "If the context is completely unrelated to the user's question, strictly ignore the context and answer naturally using your own AI knowledge.\n\n"
-            "DATABASE CONTEXT:\n"
-            f'"""\n{context}\n"""\n\n'
-            f"User Question: {query}"
+            f"Context: {context}\n"
+            f"User: {query}\n"
+            f"Answer based on context. If unrelated, answer naturally."
         )
 
-    async for chunk in generate_gemini_stream(prompt):
+    async for chunk in generate_groq_stream(prompt, system_message=system_msg):
         full_answer += chunk
-        # If rate limit hit, replace entire answer with clean message
+        # If rate limit hit
         if "RATE_LIMIT_EXCEEDED" in full_answer:
-            yield "\n\n⚠️ **API limit reached.** The Gemini API free-tier quota has been exceeded. Please try again later."
-            print("⚠️ Gemini rate limit exceeded, skipping storage.")
+            yield "\n\n⚠️ **API limit reached.** The API quota has been exceeded. Please try again later."
+            print("⚠️ API rate limit exceeded, skipping storage.")
             return
         yield chunk
 
-    if not full_answer or len(full_answer) < 20:
+    if not full_answer or len(full_answer) < 5:
         return
 
-    # Do not store if Gemini returned an error
-    if "⚠ Gemini failed:" in full_answer:
-        print("Gemini API error detected, skipping storage.")
+    # Do not store if API returned an error
+    if "⚠ Groq failed:" in full_answer:
+        print("API error detected, skipping storage.")
         return
 
-    # 🔎 Removed deterministic metadata match and ChromaDB addition.
-    # Storing Gemini responses back to the DB can pollute the Vector DB with non-PDF data.
-    # We want the database to ONLY contain uploaded PDFs, as requested.
-
-
-    print("✅ Answer streamed successfully (not saved to DB to keep vector space clean).")
+    # User requested: "any result from api and store my db and show user and give optimise result"
+    # Store AI response to Vector DB to be fetched later
+    print("✅ Answer streamed successfully. Storing into DB as requested.")
+    try:
+        combined_text = f"Q: {query}\nA: {full_answer}"
+        new_embedding = await run_in_threadpool(get_embedding, combined_text)
+        new_id = str(uuid.uuid4())
+        await run_in_threadpool(
+            collection.add,
+            ids=[new_id],
+            documents=[combined_text],
+            embeddings=[new_embedding],
+            metadatas=[{"source": "ai_memory", "query": query}]
+        )
+        print("✅ Stored API response to Chroma DB!")
+    except Exception as db_err:
+        print(f"⚠️ Failed to store API response: {db_err}")
 
 
 # =========================================================

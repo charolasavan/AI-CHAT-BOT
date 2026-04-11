@@ -7,13 +7,23 @@ import apiClient from "./api/apiClient";
 const API_URL = import.meta.env.VITE_API_URL;
 
 function App() {
-  const [messages, setMessages] = useState([
-    {
-      id: "welcome-message",
-      from: "bot",
-      text: "👋 **Welcome.** I am Aura, your pristine intelligence partner. What shall we create together today?",
-    },
-  ]);
+  const [messages, setMessages] = useState(() => {
+    const saved = localStorage.getItem("chat_messages");
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        console.error("Failed to parse saved chat logs", e);
+      }
+    }
+    return [
+      {
+        id: "welcome-message",
+        from: "bot",
+        text: "👋 **Welcome.** I am Aura, your pristine intelligence partner. What shall we create together today?",
+      },
+    ];
+  });
 
   const [input, setInput] = useState("");
   const [file, setFile] = useState(null);
@@ -30,6 +40,8 @@ function App() {
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    // Save to localStorage whenever messages update
+    localStorage.setItem("chat_messages", JSON.stringify(messages));
   }, [messages]);
 
   async function streamBotReply(search, botMessageId) {
@@ -208,6 +220,21 @@ function App() {
           </h1>
           <p className="text-zinc-500 text-sm font-medium">Model: Aura-Omni</p>
         </div>
+        <button
+          onClick={() => {
+            localStorage.removeItem("chat_messages");
+            setMessages([
+              {
+                id: "welcome-message",
+                from: "bot",
+                text: "👋 **Welcome.** I am Aura, your pristine intelligence partner. What shall we create together today?",
+              },
+            ]);
+          }}
+          className="px-4 py-2 bg-zinc-100/80 text-zinc-600 rounded-xl text-sm font-semibold tracking-tight hover:bg-zinc-200 hover:text-black transition-all active:scale-95 cursor-pointer shadow-sm border border-zinc-200/60"
+        >
+          Clear Chat
+        </button>
       </header>
 
       {/* Main Chat Box - White Card UI */}
